@@ -4,6 +4,8 @@ namespace ktsu.CredentialCache.Storage;
 
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -67,8 +69,8 @@ public static class CredentialSerialization
 			// Credential Manager's 2560-byte blob. The payload is never embedded in HTML or
 			// script, so HTML-safe escaping buys nothing, and the reader accepts both forms.
 			// UnsafeRelaxedJsonEscaping alone still writes an emoji as a twelve-byte surrogate
-			// pair escape, so this encoder writes supplementary characters raw as well.
-			Encoder = CredentialJsonEncoder.Instance,
+			// pair escape, so Serialize rewrites supplementary characters raw afterwards.
+			Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
 		};
 		// Persuade System.Text.Json to use the SemanticString factory methods (Create / FromString)
 		// rather than treating SemanticString<T> as an IEnumerable<char> collection.
@@ -201,7 +203,7 @@ public static class CredentialSerialization
 
 		try
 		{
-			return JsonSerializer.SerializeToUtf8Bytes(credential, options);
+			return SupplementaryCharacterUnescaper.Unescape(JsonSerializer.SerializeToUtf8Bytes(credential, options));
 		}
 		catch (JsonException exception)
 		{
@@ -222,15 +224,14 @@ public static class CredentialSerialization
 	/// </exception>
 	public static string SerializeToString(Credential credential)
 	{
-		ThrowIfUnknownType(credential);
-
+		byte[] utf8Json = Serialize(credential);
 		try
 		{
-			return JsonSerializer.Serialize(credential, options);
+			return Encoding.UTF8.GetString(utf8Json);
 		}
-		catch (JsonException exception)
+		finally
 		{
-			throw NotSerializable(credential, exception);
+			Zero(utf8Json);
 		}
 	}
 
