@@ -1,7 +1,29 @@
+## v1.4.2-pre.2 (prerelease)
+
+Changes since v1.4.2-pre.1:
+
+- Bump Polyfill from 11.4.5 to 12.0.0 (dependabot[bot])
+
+## v1.4.2-pre.1 (prerelease)
+
+Changes since v1.4.1:
+
+- Bump the ktsu group with 11 updates (dependabot[bot])
+
+## v1.4.1 (patch)
+
+Changes since v1.4.0:
+
+- Refuse a null non-nullable property in the in-memory store too [patch] (#212) (matt-edmondson)
+
 ## v1.4.0 (minor)
 
 Changes since v1.3.0:
 
+- Zero the native plaintext TryGet loads before freeing it (#209) (matt-edmondson)
+- Read a stored value its SemanticString type refuses as not found [patch] (#217) (matt-edmondson)
+- Refuse a lone surrogate when saving instead of storing U+FFFD [patch] (#218) (matt-edmondson)
+- Suppress Polyfill shim drift in package validation [patch] (#220) (matt-edmondson)
 - Refuse a null non-nullable credential property when reading or saving (#204) (matt-edmondson)
 - Ignore Dispose on the process-wide Instance [patch] (#202) (matt-edmondson)
 - Write credential JSON with relaxed escaping so Windows' blob cap counts real bytes (#203) (matt-edmondson)
