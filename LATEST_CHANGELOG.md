@@ -1,6 +1,6 @@
-## v1.4.2 (patch)
+## v1.4.3 (patch)
 
-Changes since v1.4.1:
+Changes since v1.4.2:
 
-- Pin System.Text.Json to 10.0.16 and enable transitive pinning (#224) (matt-edmondson)
+- ci: call the shared Update SDKs workflow instead of the inline script (#225) (matt-edmondson)
 
