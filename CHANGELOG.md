@@ -1,3 +1,9 @@
+## v1.4.5 (patch)
+
+Changes since v1.4.4:
+
+- [patch] Write char[], Memory\<char\> and char secrets as one string so emoji survive (Claude)
+
 ## v1.4.4 (patch)
 
 Changes since v1.4.3:
@@ -708,9 +714,31 @@ Changes since v1.0.0:
 - Make Create method public in ICredentialFactory\<T\> (matt-edmondson)
 - Add mailmap (matt-edmondson)
 
-## v1.0.0
+## v1.0.0 (major)
 
-No significant changes detected since v1.0.0-pre.78.
+- Add automation scripts for metadata and version management (matt-edmondson)
+- Normalize paths and add JsonSerializer property (matt-edmondson)
+- Update Directory.Build files with path normalization (matt-edmondson)
+- Enhance CredentialCacheTests with new test methods (matt-edmondson)
+- Refactor PersonaGUID and CredentialCache classes (matt-edmondson)
+- Update project rules and add explicit analyzer rules (matt-edmondson)
+- Reorganize and reformat copilot-instructions.md (matt-edmondson)
+- Update build files with new properties and path normalization (matt-edmondson)
+- Add CredentialCache test project and initial test cases (matt-edmondson)
+- Enhance credential management and add documentation (matt-edmondson)
+- Add Additional Best Practices to copilot-instructions.md (matt-edmondson)
+- Add comprehensive project guidelines in copilot-instructions.md (matt-edmondson)
+- Renamed metadata files (matt-edmondson)
+- Replace LICENSE file with LICENSE.md and update copyright information (matt-edmondson)
+- Update ktsu.AppDataStorage and ktsu.StrongPaths package references to latest versions (matt-edmondson)
+- Update ktsu.StrongPaths package reference to version 1.1.30 (matt-edmondson)
+- Update package references to latest versions (matt-edmondson)
+- Renames to remove references to git (matt-edmondson)
+- Add a way to register credential factories (matt-edmondson)
+- Add credential factories (matt-edmondson)
+- Update VERSION (matt-edmondson)
+- Update VERSION (matt-edmondson)
+- Initial commit (matt-edmondson)
 
 ## v1.0.0-pre.78 (prerelease)
 
