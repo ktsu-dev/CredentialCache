@@ -29,7 +29,13 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 	/// <inheritdoc/>
 	public string Name => "Windows Credential Manager";
 
-	private string TargetFor(PersonaGUID persona) => $"{_servicePrefix}:{persona}";
+	/// <summary>
+	/// Builds the target name for <paramref name="persona"/>, or returns <see langword="null"/> for a
+	/// persona containing <c>:</c>, whose target would belong to another service. See
+	/// <see cref="WindowsCredentialTarget"/>.
+	/// </summary>
+	private string? TargetFor(PersonaGUID persona) =>
+		WindowsCredentialTarget.TryBuild(_servicePrefix, persona.WeakString, out string? target) ? target : null;
 
 	/// <inheritdoc/>
 	public bool TryLoad(PersonaGUID persona, out Credential? credential)
@@ -37,7 +43,12 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 		ArgumentNullException.ThrowIfNull(persona);
 		credential = null;
 
-		if (!NativeMethods.CredRead(TargetFor(persona), NativeMethods.CRED_TYPE_GENERIC, 0, out nint handle))
+		if (TargetFor(persona) is not string target)
+		{
+			return false;
+		}
+
+		if (!NativeMethods.CredRead(target, NativeMethods.CRED_TYPE_GENERIC, 0, out nint handle))
 		{
 			int err = Marshal.GetLastWin32Error();
 			if (err == NativeMethods.ERROR_NOT_FOUND)
@@ -71,6 +82,8 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 	{
 		ArgumentNullException.ThrowIfNull(persona);
 		ArgumentNullException.ThrowIfNull(credential);
+		string target = TargetFor(persona)
+			?? throw new ArgumentException($"A persona stored in {Name} cannot contain '{WindowsCredentialTarget.Separator}'.", nameof(persona));
 
 		// CopyWithinLimit zeroes the serialized bytes on every path, the over-limit rejection
 		// included. The unmanaged copy handed to CredWriteW is plaintext too; NativeSecretBuffer
@@ -83,7 +96,7 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 		NativeMethods.CREDENTIAL native = new()
 		{
 			Type = NativeMethods.CRED_TYPE_GENERIC,
-			TargetName = TargetFor(persona),
+			TargetName = target,
 			CredentialBlob = nativeBlob.Pointer,
 			CredentialBlobSize = nativeBlob.Length,
 			Persist = NativeMethods.CRED_PERSIST_LOCAL_MACHINE,
@@ -101,7 +114,12 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 	public bool Remove(PersonaGUID persona)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
-		if (NativeMethods.CredDelete(TargetFor(persona), NativeMethods.CRED_TYPE_GENERIC, 0))
+		if (TargetFor(persona) is not string target)
+		{
+			return false;
+		}
+
+		if (NativeMethods.CredDelete(target, NativeMethods.CRED_TYPE_GENERIC, 0))
 		{
 			return true;
 		}
@@ -131,19 +149,17 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 		{
 			List<PersonaGUID> keys = new(count);
 			int ptrSize = Marshal.SizeOf<IntPtr>();
-			string prefix = $"{_servicePrefix}:";
 
 			for (int i = 0; i < count; i++)
 			{
 				IntPtr credPtr = Marshal.ReadIntPtr(credentialsPtr, i * ptrSize);
 				NativeMethods.CREDENTIAL native = Marshal.PtrToStructure<NativeMethods.CREDENTIAL>(credPtr);
-				string? target = native.TargetName;
-				if (target is null || !target.StartsWith(prefix, StringComparison.Ordinal))
+				// The filter also matches a service whose name extends this one past a colon, such
+				// as "MyApp:Dev" for "MyApp"; TryParsePersona leaves those out.
+				if (WindowsCredentialTarget.TryParsePersona(_servicePrefix, native.TargetName, out string? personaText))
 				{
-					continue;
+					keys.Add(SemanticString<PersonaGUID>.Create(personaText!));
 				}
-				string personaText = target[prefix.Length..];
-				keys.Add(SemanticString<PersonaGUID>.Create(personaText));
 			}
 			return keys;
 		}
