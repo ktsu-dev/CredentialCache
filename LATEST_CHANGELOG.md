@@ -1,6 +1,6 @@
-## v1.4.5 (patch)
+## v1.4.6-pre.1 (prerelease)
 
-Changes since v1.4.4:
+Changes since v1.4.5:
 
-- [patch] Write char[], Memory\<char\> and char secrets as one string so emoji survive (Claude)
+- Bump the ktsu group with 2 updates (dependabot[bot])
 
