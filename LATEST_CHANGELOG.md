@@ -1,7 +1,6 @@
-## v1.4.6 (patch)
+## v1.4.7-pre.1 (prerelease)
 
-Changes since v1.4.5:
+Changes since v1.4.6:
 
-- [patch] Keep a Windows store out of a service whose name extends its own past a colon (matt-edmondson)
-- [patch] Write List\<char\> and other char collection secrets as one string so emoji survive (Claude)
+- Bump the ktsu group with 10 updates (dependabot[bot])
 
