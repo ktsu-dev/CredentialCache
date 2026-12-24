@@ -23,6 +23,7 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 	public WindowsCredentialStore(string servicePrefix = DefaultServicePrefix)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(servicePrefix);
+		StoreKey.ThrowIfUnstorable(servicePrefix, nameof(servicePrefix));
 		_servicePrefix = servicePrefix;
 	}
 
@@ -41,6 +42,7 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 	public bool TryLoad(PersonaGUID persona, out Credential? credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		credential = null;
 
 		if (TargetFor(persona) is not string target)
@@ -81,6 +83,7 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 	public void Save(PersonaGUID persona, Credential credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		ArgumentNullException.ThrowIfNull(credential);
 		string target = TargetFor(persona)
 			?? throw new ArgumentException($"A persona stored in {Name} cannot contain '{WindowsCredentialTarget.Separator}'.", nameof(persona));
@@ -114,6 +117,7 @@ internal sealed class WindowsCredentialStore : ISearchableCredentialStore
 	public bool Remove(PersonaGUID persona)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		if (TargetFor(persona) is not string target)
 		{
 			return false;

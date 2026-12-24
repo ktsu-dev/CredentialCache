@@ -22,6 +22,7 @@ internal sealed class MacOsCredentialStore : ICredentialStore
 	public MacOsCredentialStore(string serviceName = DefaultServiceName)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(serviceName);
+		StoreKey.ThrowIfUnstorable(serviceName, nameof(serviceName));
 		_serviceName = serviceName;
 	}
 
@@ -32,6 +33,7 @@ internal sealed class MacOsCredentialStore : ICredentialStore
 	public bool TryLoad(PersonaGUID persona, out Credential? credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		credential = null;
 
 		byte[] account = Encoding.UTF8.GetBytes(persona.ToString());
@@ -70,6 +72,7 @@ internal sealed class MacOsCredentialStore : ICredentialStore
 	public void Save(PersonaGUID persona, Credential credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		ArgumentNullException.ThrowIfNull(credential);
 
 		byte[] account = Encoding.UTF8.GetBytes(persona.ToString());
@@ -134,6 +137,7 @@ internal sealed class MacOsCredentialStore : ICredentialStore
 	public bool Remove(PersonaGUID persona)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 
 		byte[] account = Encoding.UTF8.GetBytes(persona.ToString());
 		byte[] service = Encoding.UTF8.GetBytes(_serviceName);

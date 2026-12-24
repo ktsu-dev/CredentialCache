@@ -24,6 +24,7 @@ public static class CredentialStoreFactory
 	public static ICredentialStore CreateDefault(string serviceName = "ktsu.CredentialCache")
 	{
 		ArgumentException.ThrowIfNullOrEmpty(serviceName);
+		StoreKey.ThrowIfUnstorable(serviceName, nameof(serviceName));
 
 		if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
 		{
