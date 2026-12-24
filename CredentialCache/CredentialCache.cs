@@ -168,9 +168,14 @@ public sealed class CredentialCache : IDisposable
 	/// <see cref="Remove"/> is retiring: loading a credential and then caching it either
 	/// side of a removal would put back exactly what the removal took out.
 	/// </remarks>
+	/// <exception cref="ArgumentException">
+	/// <paramref name="persona"/> contains a NUL character or a lone surrogate, which a platform store
+	/// would truncate or replace, so it would share a stored entry with another persona.
+	/// </exception>
 	public bool TryGet(PersonaGUID persona, out Credential? credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		ThrowIfDisposed();
 
 		if (_credentials.TryGetValue(persona, out credential))
@@ -214,12 +219,14 @@ public sealed class CredentialCache : IDisposable
 	/// <exception cref="ArgumentException">
 	/// <paramref name="credential"/> has a non-nullable property set to <c>null</c>, so no
 	/// serializing store could read it back, or a value holding a lone surrogate, which a
-	/// serializing store would persist as U+FFFD. The cache and the store are left unchanged,
-	/// whichever store is configured.
+	/// serializing store would persist as U+FFFD. Also thrown when <paramref name="persona"/> contains a
+	/// NUL character or a lone surrogate, which a platform store would truncate or replace. The cache
+	/// and the store are left unchanged, whichever store is configured.
 	/// </exception>
 	public void AddOrReplace(PersonaGUID persona, Credential credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		ArgumentNullException.ThrowIfNull(credential);
 		ThrowIfDisposed();
 
@@ -247,9 +254,14 @@ public sealed class CredentialCache : IDisposable
 	/// then deleted the newly persisted entry and left the new credential readable from
 	/// memory alone — a removal reporting success while the credential stayed usable.
 	/// </remarks>
+	/// <exception cref="ArgumentException">
+	/// <paramref name="persona"/> contains a NUL character or a lone surrogate, which a platform store
+	/// would truncate or replace, so it would share a stored entry with another persona.
+	/// </exception>
 	public bool Remove(PersonaGUID persona)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		ThrowIfDisposed();
 
 		lock (LockFor(persona))

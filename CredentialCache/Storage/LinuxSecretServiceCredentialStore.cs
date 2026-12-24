@@ -38,6 +38,7 @@ internal sealed class LinuxSecretServiceCredentialStore : ICredentialStore
 	public LinuxSecretServiceCredentialStore(string serviceName = DefaultServiceName)
 	{
 		ArgumentException.ThrowIfNullOrEmpty(serviceName);
+		StoreKey.ThrowIfUnstorable(serviceName, nameof(serviceName));
 		_serviceName = serviceName;
 	}
 
@@ -48,6 +49,7 @@ internal sealed class LinuxSecretServiceCredentialStore : ICredentialStore
 	public bool TryLoad(PersonaGUID persona, out Credential? credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		credential = null;
 
 		IntPtr error = IntPtr.Zero;
@@ -86,6 +88,7 @@ internal sealed class LinuxSecretServiceCredentialStore : ICredentialStore
 	public void Save(PersonaGUID persona, Credential credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		ArgumentNullException.ThrowIfNull(credential);
 
 		// An unmanaged nul-terminated copy this code owns and zeroes, not a managed string:
@@ -118,6 +121,7 @@ internal sealed class LinuxSecretServiceCredentialStore : ICredentialStore
 	public bool Remove(PersonaGUID persona)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 
 		IntPtr error = IntPtr.Zero;
 		bool removed = NativeMethods.secret_password_clear_sync(
