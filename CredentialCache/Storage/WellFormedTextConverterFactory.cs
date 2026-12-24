@@ -2,6 +2,8 @@
 
 namespace ktsu.CredentialCache.Storage;
 
+using System.Buffers;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -26,7 +28,24 @@ internal sealed class WellFormedTextConverterFactory(JsonConverterFactory inner)
 		|| typeToConvert == typeof(char[])
 		|| typeToConvert == typeof(Memory<char>)
 		|| typeToConvert == typeof(ReadOnlyMemory<char>)
+		|| IsCharCollection(typeToConvert)
 		|| inner.CanConvert(typeToConvert);
+
+	/// <summary>
+	/// Whether <paramref name="type"/> is a <c>char</c> collection other than <c>char[]</c> that is
+	/// written as one string: <see cref="List{T}"/> of <c>char</c>, any <see cref="IEnumerable{T}"/>
+	/// of <c>char</c> it implements (such as <see cref="IList{T}"/> or <see cref="IReadOnlyList{T}"/>),
+	/// or <see cref="ImmutableArray{T}"/> of <c>char</c>.
+	/// </summary>
+	/// <remarks>
+	/// System.Text.Json writes each element of these on its own, so the halves of an emoji were
+	/// refused as lone surrogates (ktsu-dev/CredentialCache#231).
+	/// </remarks>
+	internal static bool IsCharCollection(Type type) =>
+		type == typeof(ImmutableArray<char>)
+		|| (type != typeof(string)
+			&& typeof(IEnumerable<char>).IsAssignableFrom(type)
+			&& type.IsAssignableFrom(typeof(List<char>)));
 
 	/// <inheritdoc/>
 	public override JsonConverter? CreateConverter(Type typeToConvert, JsonSerializerOptions options)
@@ -57,6 +76,16 @@ internal sealed class WellFormedTextConverterFactory(JsonConverterFactory inner)
 		if (typeToConvert == typeof(ReadOnlyMemory<char>))
 		{
 			return new WellFormedReadOnlyCharMemoryConverter();
+		}
+
+		if (typeToConvert == typeof(ImmutableArray<char>))
+		{
+			return new WellFormedImmutableCharArrayConverter();
+		}
+
+		if (IsCharCollection(typeToConvert))
+		{
+			return (JsonConverter)Activator.CreateInstance(typeof(WellFormedCharCollectionConverter<>).MakeGenericType(typeToConvert))!;
 		}
 
 		JsonConverter? converter = inner.CreateConverter(typeToConvert, options);
@@ -234,6 +263,79 @@ internal sealed class WellFormedTextConverterFactory(JsonConverterFactory inner)
 		{
 			ThrowIfIllFormed(value.Span);
 			writer.WriteStringValue(value.Span);
+		}
+	}
+
+	/// <summary>
+	/// Writes <paramref name="value"/> as one JSON string, refusing it when it holds a lone surrogate.
+	/// The copy it is gathered into is cleared afterwards, since it is usually a secret.
+	/// </summary>
+	private static void WriteChars(Utf8JsonWriter writer, IEnumerable<char> value)
+	{
+		int count = value.TryGetNonEnumeratedCount(out int known) ? known : 16;
+		char[] buffer = ArrayPool<char>.Shared.Rent(Math.Max(count, 1));
+		try
+		{
+			int written = 0;
+			foreach (char c in value)
+			{
+				if (written == buffer.Length)
+				{
+					char[] larger = ArrayPool<char>.Shared.Rent(buffer.Length * 2);
+					buffer.AsSpan(0, written).CopyTo(larger);
+					Array.Clear(buffer);
+					ArrayPool<char>.Shared.Return(buffer);
+					buffer = larger;
+				}
+
+				buffer[written++] = c;
+			}
+
+			ReadOnlySpan<char> chars = buffer.AsSpan(0, written);
+			ThrowIfIllFormed(chars);
+			writer.WriteStringValue(chars);
+		}
+		finally
+		{
+			Array.Clear(buffer);
+			ArrayPool<char>.Shared.Return(buffer);
+		}
+	}
+
+	/// <summary>
+	/// Writes a <see cref="List{T}"/> of <c>char</c>, or an interface it implements, as one string, and
+	/// reads it back as a <see cref="List{T}"/>, so a loaded collection can still be changed.
+	/// </summary>
+	private sealed class WellFormedCharCollectionConverter<T> : JsonConverter<T>
+		where T : IEnumerable<char>
+	{
+		public override T? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+		{
+			char[] chars = ReadChars(ref reader);
+			List<char> list = [.. chars];
+			Array.Clear(chars);
+			return (T)(object)list;
+		}
+
+		public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+			WriteChars(writer, value);
+	}
+
+	private sealed class WellFormedImmutableCharArrayConverter : JsonConverter<ImmutableArray<char>>
+	{
+		public override ImmutableArray<char> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+		{
+			char[] chars = ReadChars(ref reader);
+			ImmutableArray<char> result = [.. chars];
+			Array.Clear(chars);
+			return result;
+		}
+
+		public override void Write(Utf8JsonWriter writer, ImmutableArray<char> value, JsonSerializerOptions options)
+		{
+			ReadOnlySpan<char> chars = value.IsDefault ? [] : value.AsSpan();
+			ThrowIfIllFormed(chars);
+			writer.WriteStringValue(chars);
 		}
 	}
 
