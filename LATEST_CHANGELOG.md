@@ -1,6 +1,7 @@
-## v1.4.6-pre.2 (prerelease)
+## v1.4.6 (patch)
 
-Changes since v1.4.6-pre.1:
+Changes since v1.4.5:
 
-- Bump Polyfill from 12.0.0 to 12.1.0 (dependabot[bot])
+- [patch] Keep a Windows store out of a service whose name extends its own past a colon (matt-edmondson)
+- [patch] Write List\<char\> and other char collection secrets as one string so emoji survive (Claude)
 
