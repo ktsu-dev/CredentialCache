@@ -1,3 +1,9 @@
+## v1.4.7 (patch)
+
+Changes since v1.4.6:
+
+- Drain in-flight store calls before Dispose clears the cache [patch] (Claude)
+
 ## v1.4.7-pre.1 (prerelease)
 
 Changes since v1.4.6:
