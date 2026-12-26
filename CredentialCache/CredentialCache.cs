@@ -36,7 +36,13 @@ public sealed class CredentialCache : IDisposable
 	private readonly ConcurrentDictionary<PersonaGUID, Credential> _credentials = new();
 	private readonly ConcurrentDictionary<Type, ICredentialFactory> _factories = new();
 	private readonly Lock[] _personaLocks = CreatePersonaLocks();
-	private bool _disposed;
+
+	/// <summary>
+	/// Nonzero once <see cref="DisposeCore"/> has begun. An <see cref="int"/> rather than a
+	/// <see cref="bool"/> so it can be set with <see cref="Interlocked"/> and read with
+	/// <see cref="Volatile"/>: other threads must see it promptly.
+	/// </summary>
+	private int _disposed;
 
 	/// <summary>
 	/// Set on the cache <see cref="Instance"/> builds, so a caller's <see cref="Dispose"/> of
@@ -180,6 +186,11 @@ public sealed class CredentialCache : IDisposable
 
 		lock (LockFor(persona))
 		{
+			// Checked again under the lock: Dispose takes every persona lock before clearing,
+			// so a call that gets here after Dispose began must neither touch the store nor
+			// put a credential back into the cache Dispose is emptying.
+			ThrowIfDisposed();
+
 			if (_credentials.TryGetValue(persona, out credential))
 			{
 				return true;
@@ -230,6 +241,7 @@ public sealed class CredentialCache : IDisposable
 
 		lock (LockFor(persona))
 		{
+			ThrowIfDisposed();
 			Store.Save(persona, credential);
 			_credentials[persona] = credential;
 		}
@@ -254,6 +266,7 @@ public sealed class CredentialCache : IDisposable
 
 		lock (LockFor(persona))
 		{
+			ThrowIfDisposed();
 			bool removedFromStore = Store.Remove(persona);
 			bool removedInMemory = _credentials.TryRemove(persona, out _);
 			return removedInMemory || removedFromStore;
@@ -295,7 +308,7 @@ public sealed class CredentialCache : IDisposable
 		return false;
 	}
 
-	private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+	private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
 
 	/// <summary>
 	/// Releases the in-memory state. Stored credentials remain in the backing
@@ -306,6 +319,11 @@ public sealed class CredentialCache : IDisposable
 	/// Does nothing when called on the process-wide <see cref="Instance"/>, which other
 	/// components may still be using; see <see cref="Instance"/>. A cache created with
 	/// <see cref="CredentialCache(ICredentialStore)"/> is disposed as usual.
+	/// <para>
+	/// A <see cref="TryGet"/>, <see cref="AddOrReplace"/> or <see cref="Remove"/> already inside
+	/// the backing store when this is called finishes first, and this waits for it. Once this
+	/// returns, the cache holds no credential and no further store call will start.
+	/// </para>
 	/// </remarks>
 	public void Dispose()
 	{
@@ -317,14 +335,39 @@ public sealed class CredentialCache : IDisposable
 		DisposeCore();
 	}
 
+	/// <summary>
+	/// Gets the number of credentials held in memory. For tests.
+	/// </summary>
+	internal int CachedCredentialCount => _credentials.Count;
+
 	private void DisposeCore()
 	{
-		if (_disposed)
+		if (Interlocked.Exchange(ref _disposed, 1) != 0)
 		{
 			return;
 		}
-		_disposed = true;
-		_credentials.Clear();
-		_factories.Clear();
+
+		// Every persona lock, taken in index order so two threads taking several of them can
+		// never deadlock, drains the mutations already inside the store. Each one re-checks
+		// the flag under its lock, so none that starts after this point reaches the store or
+		// writes to the cache, and the clear below is the last word.
+		int held = 0;
+		try
+		{
+			for (; held < _personaLocks.Length; held++)
+			{
+				_personaLocks[held].Enter();
+			}
+
+			_credentials.Clear();
+			_factories.Clear();
+		}
+		finally
+		{
+			while (held > 0)
+			{
+				_personaLocks[--held].Exit();
+			}
+		}
 	}
 }
