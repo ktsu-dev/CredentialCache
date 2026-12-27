@@ -1,6 +1,6 @@
-## v1.4.7 (patch)
+## v1.4.8 (patch)
 
-Changes since v1.4.6:
+Changes since v1.4.7:
 
-- Drain in-flight store calls before Dispose clears the cache [patch] (Claude)
+- [patch] Refuse a persona or service name with a NUL or a lone surrogate on every store (Claude)
 
