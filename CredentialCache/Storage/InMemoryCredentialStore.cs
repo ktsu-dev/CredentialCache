@@ -19,6 +19,7 @@ public sealed class InMemoryCredentialStore : ISearchableCredentialStore
 	public bool TryLoad(PersonaGUID persona, out Credential? credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		return _items.TryGetValue(persona, out credential);
 	}
 
@@ -26,6 +27,7 @@ public sealed class InMemoryCredentialStore : ISearchableCredentialStore
 	public void Save(PersonaGUID persona, Credential credential)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		ArgumentNullException.ThrowIfNull(credential);
 
 		// Refuse what a platform store could not serialize, so code tested against this store
@@ -38,6 +40,7 @@ public sealed class InMemoryCredentialStore : ISearchableCredentialStore
 	public bool Remove(PersonaGUID persona)
 	{
 		ArgumentNullException.ThrowIfNull(persona);
+		StoreKey.ThrowIfUnstorable(persona, nameof(persona));
 		return _items.TryRemove(persona, out _);
 	}
 
